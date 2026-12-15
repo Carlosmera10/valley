@@ -11,7 +11,7 @@ const pregunta=(t,x,bt)=>new Promise(ok=>{const d=$('#ask');$('#askt').textConte
 $('#askb').onclick=e=>{const k=e.target.dataset.ask;if(k!==undefined)$('#ask').close(k)};
 
 function abreMas(){const C=crops(),rd=C.filter(c=>c.d===0).reduce((a,c)=>a+c.n,0),px=C.find(c=>c.d>0),fi=D.fish.filter(f=>fishNow(f)&&!fishDone(f[0])).length,B=bundles().filter(b=>b.r<6);
-  const X={cu:rd?`${nf(rd)} para cosechar`:px?`Cosecha en ${px.d} ${px.d===1?'día':'días'}`:'Qué plantar hoy',pe:`${fi} salen hoy y te faltan`,cc:`${B.filter(b=>b.done).length} de ${B.length} completos`,mi:S.goals.length?`${S.goals.length} ${S.goals.length===1?'meta':'metas'} en marcha`:'Habilidades, metas y cofres',aj:cfg?'Sincronización y copias':'Instalar, sincronizar y copias'};
+  const X={cu:rd?`${nf(rd)} para cosechar`:px?`Cosecha en ${px.d} ${px.d===1?'día':'días'}`:'Qué plantar hoy',pe:`${fi} salen hoy y te faltan`,cc:`${B.filter(b=>b.done).length} de ${B.length} completos`,mi:S.goals.length?`${S.goals.length} ${S.goals.length===1?'meta':'metas'} en marcha`:'Habilidades, metas y cofres',do:'En qué menú del juego está cada dato',aj:cfg?'Sincronización y copias':'Instalar, sincronizar y copias'};
   $('#masl').innerHTML=TAB.filter(x=>X[x[0]]).map(([k,l])=>`<button data-go="${k}"${k===tab?' aria-current="page"':''}>${ic(k)}<span><b>${l}</b><small>${X[k]}</small></span></button>`).join('');abreDlg($('#mas'))}
 
 // ---------- instalación

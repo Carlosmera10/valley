@@ -12,6 +12,8 @@ Guía de juego en español para Stardew Valley (versión 1.6), pensada para tene
 - **Vecinos:** con quién compensa hacerse amigo, qué dan, qué les gusta y cuándo cumplen años. Lleva la cuenta de corazones y regalos.
 - **Guía:** consejos del momento, ruta de la partida, en qué gastar, máquinas, animales, profesiones y errores.
 - **Cultivos, Pesca, Lotes y Mi granja** (en «Más»): beneficio por día, avisos de cosecha, peces que salen hoy, centro cívico, metas y lista de la compra.
+- **Dónde mirar** (en «Más» y en los enlaces «¿Dónde lo veo?»): en qué menú del juego está cada dato que se apunta.
+- **Nombres en inglés:** cada objeto, pez, animal, máquina, edificio, lugar y lote lleva al lado su nombre en el juego. Objetos busca en los dos idiomas y la Guía tiene un Diccionario.
 - **Atajos del icono:** mantén pulsado el icono para ir directo a Objetos, Vecinos, Cultivos o Pesca.
 - Funciona sin conexión. El botón Atrás de Android cierra la ficha abierta, vuelve a Hoy y después sale.
 
@@ -24,6 +26,7 @@ Guía de juego en español para Stardew Valley (versión 1.6), pensada para tene
 - `index.html`, `estilos.css`: página y diseño (el diseño de móvil está al final de `estilos.css`).
 - `app.js`: estado, consejos, vistas y eventos. `inicio.js`: Ajustes, menú «Más», instalación y arranque. `sync.js`: sincronización.
 - `datos.js`: datos del juego. `guia.js`: textos de los consejos. `escena.js`: la granja pixelada de la cabecera (dibujo propio).
+- `ingles.js`: diccionario y función que añade el inglés a los textos. `donde.js`: sección «Dónde mirar».
 - `sw.js`: funcionamiento sin conexión. Si cambias archivos, sube el número de `CACHE`.
 - `fuentes/`: Jersey 15 y Nunito Sans (licencia SIL OFL, en `LICENCIAS.txt`).
 
