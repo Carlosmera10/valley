@@ -2,7 +2,7 @@
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),nf=n=>Math.round(n||0).toLocaleString('es-ES',{useGrouping:'always'}),g=n=>nf(n)+'\u00a0g';
 const EST=['Primavera','Verano','Otoño','Invierno'],est=EST.map(s=>s.toLowerCase()),SEM=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
-const name=id=>{id=String(id);return id.startsWith('(BC)')?D.bes[id.slice(4)]||id:id==='-1'?'Oro':D.es[id]||id};
+const name=id=>{id=String(id);return id.startsWith('(BC)')?D.bes[id.slice(4)]||esc(id):id==='-1'?'Oro':D.es[id]||esc(id)};
 const QN={1:'plata',2:'oro',4:'iridio'},WX={s:'sol',l:'lluvia',t:'tormenta',v:'viento',n:'nieve'};
 // iconos 8x8 propios
 const IC={hoy:'183c7effff7e3c18',cc:'00667effff7e7e7e',cu:'0c1e3e7c3818187e',pe:'0098fcfefefc9800',ve:'0066ffff7e3c1800',co:'7effff99ffffff7e',ru:'c0f0fcfef0c0c0c0',mo:'3c7ee7c3c3e77e3c',ti:'3c7eff7e24480090',gu:'7e424a424a427e00',ob:'7effff99ffffff7e',mi:'183c7eff7e7e6666',do:'3c4281818142fc07',st:'18187eff7e3c6642',pi:'3c7ec3181818180c',fe:'1818187e7e3c1800',mas:'00dbdb0000dbdb00',aj:'185a7ee7e77e5a18'};
@@ -12,14 +12,13 @@ const FES=[[0,13,13,'Festival del huevo','Plaza del pueblo, de 9:00 a 14:00','Co
 const ROOM=['Sala de manualidades','Despensa','Pecera','Sala de calderas','Tablón de anuncios','Cámara acorazada','Cine abandonado'],PRIZE=['repara el puente de la cantera','repara el invernadero','quita la roca de la montaña y te da la batea','activa las vagonetas','da 2 corazones con los vecinos','repara el autobús al desierto','convierte el JojaMart en cine'];
 // ---------- estado
 const K='valley_v1',NUEVA=()=>({t:0,save:null,cal:{s:0,d:1,y:1,w:'s',m:''},money:500,ov:{},goals:[],done:{},ms:{},ui:{},man:{},gift:{}});let S=NUEVA();
-try{const x=JSON.parse(localStorage.getItem(K));if(x&&x.cal)S=Object.assign(S,x)}catch{}
 const graba=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch{aviso('No queda sitio en el navegador: no se ha podido guardar.')}};
 // toca=false: cambios que no son de la partida (filtros); no cuentan como novedad al sincronizar
 const keep=(toca=true)=>{if(toca)S.t=Date.now();graba();if(toca)programaSync()};
 const ui=(k,d)=>S.ui[k]??d;
 const MAN=()=>{const m=S.man??={};m.lv??=[0,0,0,0,0];m.mine??=0;m.tools??={Axe:0,Pickaxe:0,Hoe:0,WateringCan:0};m.bag??=12;m.house??=0;m.b??=[];m.inv??={};m.plant??=[];return m};
 const me=()=>{if(S.save)return S.save;const m=MAN();return{tools:m.tools,build:m.b,bag:m.bag,house:m.house,mine:m.mine,cave:0,fl:[],fish:[],fr:{}}};
-const lk=(id,t)=>`<a class="lk" href="#" role="button" data-it="${id}">${t??name(id)}</a>${plain(name(id))!==plain(ingles(id))?' '+eng(ingles(id)):''}`,lv=(v,t)=>`<a class="lk" href="#" role="button" data-vn="${v}">${t??D.vil.find(x=>x[0]===v)[1]}</a>${v==='Dwarf'||v==='Wizard'?' '+eng(v):''}`;
+const lk=(id,t)=>`<a class="lk" href="#" role="button" data-it="${esc(id)}">${t??name(id)}</a>${plain(name(id))!==plain(ingles(id))?' '+eng(ingles(id)):''}`,lv=(v,t)=>`<a class="lk" href="#" role="button" data-vn="${esc(v)}">${t??D.vil.find(x=>x[0]===v)?.[1]??esc(v)}</a>${v==='Dwarf'||v==='Wizard'?' '+eng(v):''}`;
 // ---------- lectura de la partida
 const T='xsi:type',kid=(e,n)=>{if(e)for(const c of e.children)if(c.tagName===n)return c;return null},tx=(e,n)=>kid(e,n)?.textContent??'',num=(e,n)=>+tx(e,n)||0;
 const strip=s=>String(s).replace(/^\((O|F|H|S|P|B|W|T|R)\)/,'');
@@ -60,7 +59,7 @@ function parse(txt){
  const fr={};for(const[k,v]of dict(kid(P,'friendshipData')))fr[k]=[num(v,'Points'),num(v,'GiftsThisWeek'),tx(v,'Status')];
  const cnt=n=>dict(kid(P,n));
  const craft=cnt('craftingRecipes');
- return{...A,ver:tx(R,'gameVersion')||tx(P,'gameVersion'),name:tx(P,'name'),farm:tx(P,'farmName'),cal:{s:Math.max(0,['spring','summer','fall','winter'].indexOf(tx(R,'currentSeason'))),d:num(R,'dayOfMonth')||1,y:num(R,'year')||1,w:yes('isLightning')?'t':yes('isRaining')?'l':yes('isSnowing')?'n':yes('isDebrisWeather')?'v':'s',m:wm[tx(R,'weatherForTomorrow')]??''},luck:num(R,'dailyLuck'),money:num(P,'money'),earned:num(P,'totalMoneyEarned'),xp:[...(kid(P,'experiencePoints')?.children||[])].slice(0,5).map(x=>+x.textContent),prof:[...(kid(P,'professions')?.children||[])].map(x=>+x.textContent),mine:Math.max(num(R,'mine_lowestLevelReached'),num(P,'deepestMineLevel')),bag:num(P,'maxItems'),house:num(P,'houseUpgradeLevel'),cave:num(P,'caveChoice'),bun,arr,bd,fl,fr,mus:mus.length,fish:cnt('fishCaught').map(x=>x[0]),ship:cnt('basicShipped').map(x=>x[0]).filter(i=>D.ship.includes(i)).length,cook:cnt('recipesCooked').length,craftN:craft.filter(x=>+x[1].textContent>0).length,when:Date.now()}}
+ return limpiaPartida({...A,ver:tx(R,'gameVersion')||tx(P,'gameVersion'),name:tx(P,'name'),farm:tx(P,'farmName'),cal:{s:Math.max(0,['spring','summer','fall','winter'].indexOf(tx(R,'currentSeason'))),d:num(R,'dayOfMonth')||1,y:num(R,'year')||1,w:yes('isLightning')?'t':yes('isRaining')?'l':yes('isSnowing')?'n':yes('isDebrisWeather')?'v':'s',m:wm[tx(R,'weatherForTomorrow')]??''},luck:num(R,'dailyLuck'),money:num(P,'money'),earned:num(P,'totalMoneyEarned'),xp:[...(kid(P,'experiencePoints')?.children||[])].slice(0,5).map(x=>+x.textContent),prof:[...(kid(P,'professions')?.children||[])].map(x=>+x.textContent),mine:Math.max(num(R,'mine_lowestLevelReached'),num(P,'deepestMineLevel')),bag:num(P,'maxItems'),house:num(P,'houseUpgradeLevel'),cave:num(P,'caveChoice'),bun,arr,bd,fl,fr,mus:mus.length,fish:cnt('fishCaught').map(x=>x[0]),ship:cnt('basicShipped').map(x=>x[0]).filter(i=>D.ship.includes(i)).length,cook:cnt('recipesCooked').length,craftN:craft.filter(x=>+x[1].textContent>0).length,when:Date.now()})}
 // ---------- consultas
 const own=id=>{id=String(id);if(id==='-1')return S.money;const I=S.save?.inv||Object.fromEntries(Object.entries(MAN().inv).map(([k,n])=>[k,{n}]));if(id==='-5')return['176','180','174','182'].reduce((a,k)=>a+(I[k]?.n||0),0);if(id==='-6')return['184','186'].reduce((a,k)=>a+(I[k]?.n||0),0);return I[id]?.n||0};
 const ownQ=(id,q)=>{if(!q||id[0]==='-')return own(id);if(!S.save)return 0;return Object.entries(S.save?.inv[id]?.q||{}).reduce((a,[k,n])=>a+(+k>=q?n:0),0)};
@@ -236,5 +235,5 @@ $('#dd').onclose=()=>{if($('#dd').returnValue!=='ok')return;S.cal={...S.cal,s:+$
 const openLoad=()=>{$('#err').textContent='';abreDlg($('#dlg'))};$('#dx').onclick=()=>$('#dlg').close();$('#pick').onclick=()=>$('#file').click();
 function use(txt){const v=parse(txt);S.save=v;S.cal={...v.cal};S.money=v.money;for(const k in S.ov)if(/^[bfmh]/.test(k)&&!/^m(abu)$/.test(k))delete S.ov[k];if(v.prof.includes(4))S.ui.pr='a';else if(v.prof.includes(5))S.ui.pr='g';else if(v.prof.includes(1))S.ui.pr='l';save()}
 async function text(f){const h=new Uint8Array(await f.slice(0,2).arrayBuffer()),k=h[0]===0x78?'deflate':h[0]===0x1f&&h[1]===0x8b?'gzip':'';return k?new Response(f.stream().pipeThrough(new DecompressionStream(k))).text():f.text()}
-async function read(f){if(!f)return;$('#err').textContent='Leyendo la partida…';await new Promise(r=>setTimeout(r,30));try{use(await text(f));$('#dlg').close();go('hoy')}catch(x){$('#err').textContent=/^Ese/.test(x.message)?x.message:'No he podido leer ese archivo. Comprueba que es el de la partida y que no está comprimido.';if(!$('#dlg').open)abreDlg($('#dlg'))}$('#file').value=''}
+async function read(f){if(!f)return;if(f.size>200e6){$('#err').textContent='Ese archivo es demasiado grande para ser una partida.';return}$('#err').textContent='Leyendo la partida…';await new Promise(r=>setTimeout(r,30));try{use(await text(f));$('#dlg').close();go('hoy')}catch(x){$('#err').textContent=/^Ese/.test(x.message)?x.message:'No he podido leer ese archivo. Comprueba que es el de la partida y que no está comprimido.';if(!$('#dlg').open)abreDlg($('#dlg'))}$('#file').value=''}
 $('#file').onchange=e=>read(e.target.files[0]);addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();const l=[...(e.dataTransfer?.files||[])];read(l.find(f=>!/^SaveGameInfo/.test(f.name)&&!/_old(\.bin)?$/.test(f.name))||l[0])});
