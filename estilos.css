@@ -119,3 +119,5 @@ h2 .en,h3 .en,summary .en{font-size:17px}.ob h3 .en,.vc h3 .en{display:block}.kv
 .aqui{margin:10px 0}.don{align-items:start}.don summary .en{display:block}
 .chip.have .en{color:inherit;opacity:.9}summary .sm{flex:none;white-space:nowrap}
 @media (max-width:760px){.cuad label:first-child,.cuad label:last-child{grid-column:1/-1}}
+
+.ent{display:grid;gap:2px;margin:6px 0}.ent label{display:flex;gap:10px;align-items:center;min-height:44px}.ent small{display:block}

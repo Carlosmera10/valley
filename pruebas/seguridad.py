@@ -56,6 +56,13 @@ def estatica():
     for d in ('font-src', 'manifest-src', 'worker-src'):
         ok(f'CSP: {d} solo de la carpeta de la app', csp.get(d) == [URL])
     ok('CSP: sin base ni formularios ni plugins', csp.get('base-uri') == ["'none'"] and csp.get('form-action') == ["'none'"] and csp.get('object-src') == ["'none'"])
+    ok('CSP: sin marcos dentro de la app', csp.get('frame-src') == ["'none'"])
+    ok('La CSP es lo primero de la cabecera, tras el charset', re.search(r'<head><meta charset="utf-8">\s*<meta http-equiv="Content-Security-Policy"', html) is not None)
+    ok('La protección contra marcos es el primer script de la cabecera', re.search(r'Content-Security-Policy"[^>]*>\s*<script src="marco.js"', html) is not None)
+    sys.path.insert(0, str(RAIZ / 'pruebas')); import huellas
+    ok('Huellas SHA-256 al día en todos los scripts y estilos (python3 pruebas/huellas.py)', huellas.actualiza(html) == html)
+    sin = [f for f in re.findall(r'<(?:script|link rel="stylesheet")[^>]*?(?:src|href)="([^"]+)"[^>]*>', html) if 'integrity="sha256-' not in re.search(r'<[^>]*"' + re.escape(f) + r'"[^>]*>', html)[0]]
+    ok('Todos los scripts y estilos llevan huella', not sin, sin)
     ok('Sin scripts escritos dentro del HTML', not re.search(r'<script(?![^>]*\bsrc=)[^>]*>', html))
     ok('Sin atributos on...= en el HTML', not re.search(r'\son[a-z]+\s*=', html, re.I))
     srcs = re.findall(r'<(?:script|link)[^>]*?(?:src|href)="([^"]+)"', html)
@@ -162,8 +169,8 @@ def navegador():
     with sync_playwright() as pw:
         b = pw.chromium.launch()
 
-        def contexto(gist=None, **k):
-            c = b.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, accept_downloads=True, service_workers='block', **k)
+        def contexto(gist=None, sin_csp=False, **k):
+            c = b.new_context(bypass_csp=sin_csp, viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, accept_downloads=True, service_workers='block', **k)
             c.add_init_script(INIT)
             c.on('request', lambda r: pedidas.append(r.url))
             c.route('**/*', lambda r: r.abort())
@@ -194,33 +201,36 @@ def navegador():
             v = recorre(g)
             ok(nombre + ': nada se pinta como HTML ni rompe la app', not v and not g.errores, v + g.errores)
 
-        # A. estado guardado manipulado (como si otra app del dominio lo hubiera cambiado)
-        c = contexto()
-        g = pagina(c, antes=f"localStorage.setItem('valley_v1',{json.dumps(json.dumps(mal_estado()))});localStorage.setItem('valley_tab',{json.dumps(json.dumps([P, 9e15]))})")
-        limpio(g, 'A. Estado guardado manipulado')
-        ok('A. El estado se limpia al abrir', '<' not in json.dumps(g.evaluate('S')))
-        c.close()
+        # Primero sin CSP (prueba la limpieza de datos por sí sola) y luego con ella
+        for sc in (True, False):
+            et = ' (sin CSP)' if sc else ''
+            # A. estado guardado manipulado (como si otra app del dominio lo hubiera cambiado)
+            c = contexto(sin_csp=sc)
+            g = pagina(c, antes=f"localStorage.setItem('valley_v1',{json.dumps(json.dumps(mal_estado()))});localStorage.setItem('valley_tab',{json.dumps(json.dumps([P, 9e15]))})")
+            limpio(g, f'A{et}. Estado guardado manipulado')
+            ok(f'A{et}. El estado se limpia al abrir', '<' not in json.dumps(g.evaluate('S')))
+            c.close()
 
-        # B. copia de seguridad manipulada
-        c = contexto(); g = pagina(c)
-        f = tmp / 'copia.json'; f.write_text(json.dumps({'app': 'valley', 'v': 1, 'estado': mal_estado()}))
-        g.set_input_files('#copia', str(f)); g.wait_for_selector('#ask[open]'); g.click('[data-ask=si]'); g.wait_for_timeout(200)
-        limpio(g, 'B. Copia de seguridad manipulada')
-        ok('B. Lo guardado tras recuperarla está limpio', '<' not in g.evaluate("localStorage.getItem('valley_v1')"))
-        g.evaluate("$('#copia').dispatchEvent(new Event('change',{bubbles:true}))")
-        f2 = tmp / 'grande.json'; f2.write_bytes(b' ' * 6_000_000)
-        g.set_input_files('#copia', str(f2)); g.wait_for_timeout(200)
-        ok('B. Rechaza copias enormes', 'grande' in g.inner_text('#avt'))
-        c.close()
+            # B. copia de seguridad manipulada
+            c = contexto(sin_csp=sc); g = pagina(c)
+            f = tmp / 'copia.json'; f.write_text(json.dumps({'app': 'valley', 'v': 1, 'estado': mal_estado()}))
+            g.set_input_files('#copia', str(f)); g.wait_for_selector('#ask[open]'); g.click('[data-ask=si]'); g.wait_for_timeout(200)
+            limpio(g, f'B{et}. Copia de seguridad manipulada')
+            ok(f'B{et}. Lo guardado tras recuperarla está limpio', '<' not in g.evaluate("localStorage.getItem('valley_v1')"))
+            g.evaluate("$('#copia').dispatchEvent(new Event('change',{bubbles:true}))")
+            f2 = tmp / 'grande.json'; f2.write_bytes(b' ' * 6_000_000)
+            g.set_input_files('#copia', str(f2)); g.wait_for_timeout(200)
+            ok(f'B{et}. Rechaza copias enormes', 'grande' in g.inner_text('#avt'))
+            c.close()
 
-        # C. archivo de partida manipulado
-        c = contexto(); g = pagina(c)
-        f = tmp / 'Granja_123'; f.write_text(mal_partida())
-        g.evaluate("openLoad()"); g.set_input_files('#file', str(f)); g.wait_for_timeout(600)
-        ok('C. La partida manipulada se carga', g.evaluate('!!S.save'), g.inner_text('#err'))
-        limpio(g, 'C. Archivo de partida manipulado')
-        ok('C. La partida queda limpia', '<' not in json.dumps(g.evaluate('S.save')))
-        c.close()
+            # C. archivo de partida manipulado
+            c = contexto(sin_csp=sc); g = pagina(c)
+            f = tmp / 'Granja_123'; f.write_text(mal_partida())
+            g.evaluate("openLoad()"); g.set_input_files('#file', str(f)); g.wait_for_timeout(600)
+            ok(f'C{et}. La partida manipulada se carga', g.evaluate('!!S.save'), g.inner_text('#err'))
+            limpio(g, f'C{et}. Archivo de partida manipulado')
+            ok(f'C{et}. La partida queda limpia', '<' not in json.dumps(g.evaluate('S.save')))
+            c.close()
 
         # D. dirección manipulada y E. lo que se escribe en las casillas
         c = contexto()
@@ -265,6 +275,9 @@ def navegador():
         h.fill('#sk', TOKEN_OTRA); h.fill('#s1', 'clave-buena-1'); h.fill('#s2', 'clave-buena-1'); h.click('[data-aj=on]'); h.wait_for_timeout(2500)
         ok('F. Lo que llega de GitHub se adopta', h.evaluate('S.t') > 0, h.inner_text('#syst'))
         limpio(h, 'F. Datos manipulados llegados de GitHub')
+        c4 = contexto(gh, sin_csp=True); h2 = pagina(c4); h2.evaluate("go('aj')")
+        h2.fill('#sk', TOKEN_OTRA); h2.fill('#s1', 'clave-buena-1'); h2.fill('#s2', 'clave-buena-1'); h2.click('[data-aj=on]'); h2.wait_for_timeout(2500)
+        limpio(h2, 'F (sin CSP). Datos manipulados llegados de GitHub'); c4.close()
         # GitHub responde con un enlace a otro sitio para descargar la copia
         gh.trampa = 'https://evil.example/robar'; h.evaluate("sincroniza({fuerza:true})"); h.wait_for_timeout(1000)
         ok('F. No sigue enlaces de GitHub a otros sitios', not any('evil.example' in u for u in pedidas))
@@ -298,7 +311,7 @@ def navegador():
         c.route('https://evil.example/**', lambda r: r.fulfill(status=200, content_type='text/html', body=f'<iframe src="{URL}" width=400 height=600></iframe>'))
         g = c.new_page(); g.goto('https://evil.example/'); g.wait_for_timeout(800)
         fr = g.frames[1] if len(g.frames) > 1 else None
-        ok('H. No funciona dentro de un marco de otra web', fr is not None and 'Abre el almanaque' in fr.inner_text('body'))
+        ok('H. No funciona dentro de un marco de otra web', fr is not None and fr.evaluate("getComputedStyle(document.documentElement).display") == 'none' and not fr.evaluate("typeof draw==='function'&&!!document.querySelector('#view').children.length"))
         c.close()
 
         fuera = sorted({u.split('/')[2] for u in pedidas if not u.startswith(('data:', 'blob:'))} - {'carlosmera10.github.io'} - HOSTS_OK - {'evil.example'})

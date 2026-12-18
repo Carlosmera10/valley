@@ -51,8 +51,7 @@ async function ajusta(b){const k=b.dataset.aj;if(!k)return;
   if(k==='cero'&&await pregunta('¿Empezar de cero?',`Se borra lo apuntado (${cuando(S)}) y vuelves al 1 de primavera del año 1.${cfg?' También en tus otros dispositivos.':''}`,[['si','Empezar de cero'],['','Cancelar']])==='si'){const a=S;S=NUEVA();save();aviso('Partida nueva.','Deshacer',()=>{S=a;save()})}}
 
 // ---------- arranque
-// Si otra web mete el almanaque dentro de un marco (para engañarte con clics), no se muestra
-if(window.top!==window.self){document.body.textContent='Abre el almanaque en su propia dirección: carlosmera10.github.io/valley';throw Error('El almanaque no funciona dentro de otra página')}
+if(window.top!==window.self)throw Error('Dentro de un marco no se arranca (ver marco.js)');
 S=leeEstado()||NUEVA();
 ponTema();
 {const q=new URLSearchParams(location.search).get('abrir');let k=Object.keys(HASH).find(x=>HASH[x]===q)||deHash();
