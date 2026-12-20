@@ -2,8 +2,8 @@
 // - Primero intenta descargar de internet (así siempre ves la última versión). Si no hay conexión,
 //   o tarda más de 3 segundos, usa la copia guardada.
 // - Si cambias los archivos de la app, sube el número de CACHE.
-const CACHE = "valley-v5";
-const FILES = ["./", "index.html", "marco.js", "estilos.css", "datos.js", "guia.js", "ingles.js", "donde.js", "app.js", "limpia.js", "escena.js", "sync.js", "inicio.js",
+const CACHE = "valley-v6";
+const FILES = ["./", "index.html", "marco.js", "estilos.css", "datos.js", "guia.js", "ingles.js", "donde.js", "app.js", "limpia.js", "escena.js", "inicio.js",
   "app.webmanifest", "icon-192.png", "icon-512.png", "fuentes/jersey-15.woff2", "fuentes/nunito-sans.woff2"];
 
 self.addEventListener("install", e => {

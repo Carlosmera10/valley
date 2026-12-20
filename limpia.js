@@ -1,4 +1,4 @@
-// Limpieza de todo lo que llega de fuera: archivo de partida, copia de seguridad, GitHub y el propio almacenamiento.
+// Limpieza de todo lo que llega de fuera: archivo de partida, copia de seguridad y el propio almacenamiento.
 // Solo pasan campos conocidos, con el tipo correcto y textos sin caracteres de HTML.
 // Va aparte para que la prueba de seguridad (pruebas/seguridad.py) pueda atacarla directamente.
 const texto=v=>String(v??'').replace(/[<>"&`\u0000-\u001f\u007f]/g,'').slice(0,80);
@@ -29,7 +29,7 @@ function limpiaPartida(v){
   r.fr=Object.fromEntries(Object.entries(obj(v.fr)).filter(([k])=>NOMBRE.test(k)).map(([k,x])=>[k,[n(x?.[0],0,1e5),n(x?.[1],0,9),/^\w{0,20}$/.test(x?.[2])?x[2]:'']]));
   r.fish=lista(v.fish).filter(x=>ID.test(x));r.mus=n(v.mus);r.ship=n(v.ship);r.cook=n(v.cook);r.craftN=n(v.craftN);r.when=n(v.when,0,8e15);
   return r}
-// Deja solo campos conocidos y con el tipo correcto, venga de una copia o de GitHub
+// Deja solo campos conocidos y con el tipo correcto, venga de una copia o del almacenamiento
 function sanea(o){
   if(!o||typeof o!=='object'||!o.cal||typeof o.cal!=='object')return null;
   const num=(v,a,b,d)=>{v=Math.round(+v);return Number.isFinite(v)?Math.min(b,Math.max(a,v)):d},obj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{},lista=v=>Array.isArray(v)?v:[];

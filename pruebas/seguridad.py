@@ -9,10 +9,9 @@ Hace dos cosas:
  1. Revisión del código sin abrirlo: secretos (también en el historial de git), política de seguridad (CSP),
     scripts de fuera, funciones peligrosas, claves de almacenamiento y lista de archivos sin conexión.
  2. Ataques reales en un Chrome sin ventana. La app se abre en su dirección de verdad
-    (https://carlosmera10.github.io/valley/), pero los archivos salen de esta carpeta y GitHub es simulado:
-    no se conecta a internet. Se intenta colar HTML y código por cada entrada (estado guardado, copia de
-    seguridad, archivo de partida, GitHub, dirección, casillas de texto) y se comprueba que la app no lee
-    datos de otras apps, no guarda la contraseña y no se conecta a sitios no permitidos.
+    (https://carlosmera10.github.io/valley/), pero los archivos salen de esta carpeta: no se conecta a internet. Se intenta colar HTML y código por cada entrada (estado guardado, copia de
+    seguridad, archivo de partida, dirección, casillas de texto) y se comprueba que la app no lee
+    datos de otras apps y no se conecta a ningún sitio.
 Termina con código 0 si todo va bien y 1 si algo falla.
 """
 import base64, json, os, re, subprocess, sys, tempfile
@@ -22,7 +21,7 @@ from xml.sax.saxutils import escape as xesc
 RAIZ = Path(__file__).resolve().parent.parent
 ORIGEN = 'https://carlosmera10.github.io'
 URL = ORIGEN + '/valley/'
-HOSTS_OK = {'api.github.com', 'gist.githubusercontent.com'}
+HOSTS_OK = set()  # la app no se conecta a ningún sitio
 MAL = []
 
 
@@ -52,7 +51,7 @@ def estatica():
     ok('CSP: por defecto, nada', csp.get('default-src') == ["'none'"])
     ok('CSP: scripts solo de la carpeta de la app', csp.get('script-src') == [URL], csp.get('script-src'))
     ok('CSP: hojas de estilo solo de la carpeta de la app', csp.get('style-src-elem') == [URL])
-    ok('CSP: conexiones solo a GitHub', sorted(csp.get('connect-src', [])) == sorted('https://' + h for h in HOSTS_OK), csp.get('connect-src'))
+    ok('CSP: ninguna conexión a otros sitios', csp.get('connect-src') == ["'none'"], csp.get('connect-src'))
     for d in ('font-src', 'manifest-src', 'worker-src'):
         ok(f'CSP: {d} solo de la carpeta de la app', csp.get(d) == [URL])
     ok('CSP: sin base ni formularios ni plugins', csp.get('base-uri') == ["'none'"] and csp.get('form-action') == ["'none'"] and csp.get('object-src') == ["'none'"])
@@ -72,16 +71,16 @@ def estatica():
     for f, s in js.items():
         malo = re.findall(r'\beval\(|new Function|document\.write|insertAdjacentHTML|outerHTML\s*=|set(?:Timeout|Interval)\(\s*[\'"`]|\.srcdoc|javascript:', s)
         ok(f'{f}: sin funciones que ejecutan texto', not malo, malo)
-        urls = set(re.findall(r'https?://[^\s\'"`)]+', s)) - {'http://www.w3.org/2000/svg', 'https://api.github.com'}
-        urls = {u for u in urls if not u.startswith('https://gist.githubusercontent.com/')}
+        urls = set(re.findall(r'https?://[^\s\'"`)]+', s)) - {'http://www.w3.org/2000/svg'}
+        red = re.findall(r'\bfetch\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon', s)
+        ok(f'{f}: no se conecta a ningún sitio', not red or f == 'sw.js', red)
         ok(f'{f}: sin direcciones de terceros', not urls, urls)
         # claves de almacenamiento: solo las propias (valley_...) o constantes que lo sean
         for k in re.findall(r'localStorage\.(?:getItem|setItem|removeItem)\(\s*([^,)]+)', s):
             k = k.strip()
             valor = k.strip('\'"') if k[0] in '\'"' else next((m[1] for t in js.values() for m in [re.search(r'\b' + re.escape(k) + r"='([^']+)'", t)] if m), None)
-            ok(f'{f}: clave {k} es de esta app', bool(valor) and valor.startswith('valley_') or k == 'k' and 'clavesOtras' in s, valor)
-        if 'localStorage.key(' in s:
-            ok(f'{f}: solo clavesOtras() recorre claves ajenas', s.count('localStorage.key(') == 1 and re.search(r'clavesOtras=\(\)=>\{[^}]*localStorage\.key\(', s))
+            ok(f'{f}: clave {k} es de esta app', bool(valor) and valor.startswith('valley_') or k == 'k' and "['valley_v1_sync','valley_v1_otra']" in s, valor)
+        ok(f'{f}: no recorre el almacenamiento', not re.search(r'localStorage\.key\(|localStorage\.length|Object\.(keys|entries)\(localStorage\)', s))
         if re.search(r'text/csv|\.csv\b|\.xlsx\b', s):
             ok(f'{f}: exporta CSV/Excel protegiendo = + - @', 'celdaSegura' in s)
     sw = js['sw.js']
@@ -128,29 +127,6 @@ def mal_partida():
 <currentSeason>{x}</currentSeason><dayOfMonth>{x}</dayOfMonth><year>1</year><weatherForTomorrow>{x}</weatherForTomorrow></SaveGame>'''
 
 
-class Gist:
-    """GitHub simulado en memoria."""
-    def __init__(s): s.g = {}; s.trampa = None
-
-    def __call__(s, ruta):
-        q = ruta.request
-        h = {'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*'}
-        if q.method == 'OPTIONS':
-            return ruta.fulfill(status=204, headers=h)
-        if q.headers.get('authorization') != 'Bearer ' + TOKEN_OTRA:
-            return ruta.fulfill(status=401, headers=h, body='{}')
-        J = lambda o: ruta.fulfill(status=200, headers=h, content_type='application/json', body=json.dumps(o))
-        if '/gists?' in q.url:
-            return J([s.g] if s.g else [])
-        if q.method in ('POST', 'PATCH'):
-            d = json.loads(q.post_data)
-            ok('La copia en GitHub es un Gist secreto', q.method == 'PATCH' or d.get('public') is False)
-            s.g.update(id='g1', created_at='2026', files=d['files'])
-            return J(s.g)
-        if s.trampa:
-            return J({'id': 'g1', 'files': {'valley-sync.json': {'truncated': True, 'content': '', 'raw_url': s.trampa}}})
-        return J(s.g)
-
 
 def navegador():
     from playwright.sync_api import sync_playwright
@@ -169,13 +145,12 @@ def navegador():
     with sync_playwright() as pw:
         b = pw.chromium.launch()
 
-        def contexto(gist=None, sin_csp=False, **k):
+        def contexto(sin_csp=False, **k):
             c = b.new_context(bypass_csp=sin_csp, viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, accept_downloads=True, service_workers='block', **k)
             c.add_init_script(INIT)
             c.on('request', lambda r: pedidas.append(r.url))
             c.route('**/*', lambda r: r.abort())
             c.route(ORIGEN + '/**', local)
-            c.route('https://api.github.com/**', gist or Gist())
             return c
 
         def pagina(c, url=URL + '?nosw', antes=None):
@@ -242,55 +217,29 @@ def navegador():
             g.evaluate(f"go('{t}');draw()"); g.fill(sel, P); g.wait_for_timeout(100)
             if sel == '#gq':
                 g.click('#ga')
-        g.evaluate("go('aj')"); g.fill('#sk', P); g.fill('#s1', P); g.fill('#s2', P); g.click('[data-aj=on]'); g.wait_for_timeout(300)
         limpio(g, 'E. Texto peligroso escrito en las casillas')
-        ok('E. Un token raro no se envía a GitHub', not any('api.github.com' in u for u in pedidas))
         c.close()
 
-        # F. sincronización: otras apps, contraseña, GitHub manipulado
-        gh = Gist()
+        # F. datos de otras apps del dominio y restos de la sincronización antigua
         otras = (f"localStorage.setItem('habitos_v1_hab',{json.dumps(HAB)});"
-                 f"localStorage.setItem('vacaciones_v1_sync',{json.dumps(json.dumps({'token': TOKEN_OTRA, 'pass': PASS_OTRA}))})")
-        c = contexto(gh); g = pagina(c, antes=otras); g.evaluate("go('aj')"); g.wait_for_timeout(200)
+                 f"localStorage.setItem('vacaciones_v1_sync',{json.dumps(json.dumps({'token': TOKEN_OTRA, 'pass': PASS_OTRA}))});"
+                 f"localStorage.setItem('valley_v1_sync',{json.dumps(json.dumps({'token': TOKEN_OTRA, 'pass': 'vieja'}))});"
+                 "localStorage.setItem('valley_v1_otra','{}');indexedDB.open('valley_llave',1)")
+        c = contexto(); g = pagina(c, antes=otras)
+        for t in ('aj', 'mi', 'ob', 've', 'cc'):
+            g.evaluate(f"go('{t}')")
+        g.click('#next'); g.wait_for_timeout(300)
         ajenas = [k for k in g.evaluate('__lect') if not k.startswith('valley_')]
-        ok('F. Al abrir no lee nada de otras apps', not ajenas, ajenas)
-        g.click('[data-aj=usa]'); g.wait_for_timeout(100)
-        ajenas = [k for k in g.evaluate('__lect') if not k.startswith('valley_')]
-        ok('F. «Usar ese token» lee solo la configuración de sincronización de otra app', set(ajenas) == {'vacaciones_v1_sync'}, ajenas)
-        ok('F. Nunca lee el token de Habitica', 'habitos_v1_hab' not in g.evaluate('__lect') and HAB not in g.content())
-        ok('F. No copia la contraseña de la otra app', PASS_OTRA not in g.content() and g.input_value('#s1') == '')
-        g.fill('#s1', 'clave-buena-1'); g.fill('#s2', 'clave-buena-1'); g.click('[data-aj=on]'); g.wait_for_timeout(2500)
-        ok('F. La sincronización se activa', 'Activa' in g.inner_text('#syst'), g.inner_text('#syst'))
-        todo = g.evaluate('JSON.stringify(Object.entries(localStorage).filter(([k])=>k.startsWith("valley_")))')
-        ok('F. La contraseña no queda guardada en el navegador', 'clave-buena-1' not in todo and '"pass"' not in todo)
-        ok('F. La llave guardada no se puede copiar', g.evaluate("idb('readonly',s=>s.get('sync')).then(x=>x.k instanceof CryptoKey&&x.k.extractable===false)"))
-        ok('F. La copia en GitHub va cifrada', 'Granja' not in json.dumps(gh.g) and 'clave-buena-1' not in json.dumps(gh.g))
+        ok('F. No lee nada de otras apps', not ajenas, ajenas)
+        ok('F. No muestra ni cambia datos de otras apps', HAB not in g.content() and TOKEN_OTRA not in g.content()
+           and g.evaluate("localStorage.getItem('habitos_v1_hab')") == HAB and PASS_OTRA in g.evaluate("localStorage.getItem('vacaciones_v1_sync')"))
+        ok('F. Borra el token y la llave de la sincronización antigua', not g.evaluate("localStorage.getItem('valley_v1_sync')||localStorage.getItem('valley_v1_otra')")
+           and not g.evaluate("indexedDB.databases?indexedDB.databases().then(l=>l.some(d=>d.name==='valley_llave')):false"))
         with g.expect_download() as d:
-            g.click('[data-aj=exp]')
+            g.evaluate("go('aj')"); g.click('[data-aj=exp]')
         exp = Path(d.value.path()).read_text()
-        ok('F. La copia de seguridad no lleva token ni contraseña', TOKEN_OTRA not in exp and 'clave-buena-1' not in exp and PASS_OTRA not in exp)
-        # El otro dispositivo sube un estado malicioso cifrado con la contraseña buena
-        g.evaluate(f"(async()=>{{const m={json.dumps(mal_estado())};m.t=Date.now()+1e6;await escribe(m)}})()"); g.wait_for_timeout(1500)
-        c2 = contexto(gh); h = pagina(c2); h.evaluate("go('aj')")
-        h.fill('#sk', TOKEN_OTRA); h.fill('#s1', 'clave-buena-1'); h.fill('#s2', 'clave-buena-1'); h.click('[data-aj=on]'); h.wait_for_timeout(2500)
-        ok('F. Lo que llega de GitHub se adopta', h.evaluate('S.t') > 0, h.inner_text('#syst'))
-        limpio(h, 'F. Datos manipulados llegados de GitHub')
-        c4 = contexto(gh, sin_csp=True); h2 = pagina(c4); h2.evaluate("go('aj')")
-        h2.fill('#sk', TOKEN_OTRA); h2.fill('#s1', 'clave-buena-1'); h2.fill('#s2', 'clave-buena-1'); h2.click('[data-aj=on]'); h2.wait_for_timeout(2500)
-        limpio(h2, 'F (sin CSP). Datos manipulados llegados de GitHub'); c4.close()
-        # GitHub responde con un enlace a otro sitio para descargar la copia
-        gh.trampa = 'https://evil.example/robar'; h.evaluate("sincroniza({fuerza:true})"); h.wait_for_timeout(1000)
-        ok('F. No sigue enlaces de GitHub a otros sitios', not any('evil.example' in u for u in pedidas))
-        gh.trampa = None
-        h.reload(); h.wait_for_timeout(300); h.evaluate("go('aj')"); h.click('[data-aj=sync]'); h.wait_for_timeout(1500)
-        ok('F. Tras recargar sigue sincronizando sin la contraseña', 'Activa' in h.inner_text('#syst'), h.inner_text('#syst'))
-        h.evaluate("desactiva()"); h.wait_for_timeout(200)
-        ok('F. Desactivar borra token y llave', h.evaluate("idb('readonly',s=>s.get('sync')).then(x=>!x)") and not h.evaluate("localStorage.getItem('valley_v1_sync')"))
-        # Configuración antigua (con la contraseña guardada): se convierte en llave y la contraseña se borra
-        c3 = contexto(gh); k = pagina(c3, antes=f"localStorage.setItem('valley_v1_sync',{json.dumps(json.dumps({'token': TOKEN_OTRA, 'pass': 'clave-buena-1', 'gist': 'g1'}))})")
-        k.wait_for_timeout(2500); k.evaluate("go('aj')")
-        ok('F. Una configuración antigua deja de guardar la contraseña', 'clave-buena-1' not in k.evaluate("localStorage.getItem('valley_v1_sync')") and 'Activa' in k.inner_text('#syst'), k.inner_text('#syst'))
-        c.close(); c2.close(); c3.close()
+        ok('F. La copia de seguridad no lleva nada de otras apps', TOKEN_OTRA not in exp and PASS_OTRA not in exp and HAB not in exp)
+        c.close()
 
         # G. la política de seguridad bloquea código colado
         c = contexto(); g = pagina(c)
@@ -303,7 +252,7 @@ def navegador():
         ok('G. La CSP bloquea código escrito dentro de la página', not g.evaluate('window.pwned') and any('script-src' in x for x in v), v)
         ok('G. La CSP bloquea scripts de otras apps del dominio', any('habitos/app.js' in x for x in v), v)
         ok('G. La CSP bloquea estilos colados', g.evaluate("getComputedStyle(document.body).display") != 'none')
-        ok('G. La CSP bloquea conexiones a otros sitios', any('connect-src' in x and 'evil.example' in x for x in v) and any('connect-src' in x and 'habitos' in x for x in v), v)
+        ok('G. La CSP bloquea cualquier conexión', any('connect-src' in x and 'evil.example' in x for x in v) and any('connect-src' in x and 'habitos' in x for x in v), v)
         c.close()
 
         # H. dentro de un marco de otra web no se muestra

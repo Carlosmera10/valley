@@ -18,22 +18,20 @@ Guía de juego en español para Stardew Valley (versión 1.6), pensada para tene
 - Funciona sin conexión. El botón Atrás de Android cierra la ficha abierta, vuelve a Hoy y después sale.
 
 ## Datos
-- Se guardan en el dispositivo (localStorage, clave `valley_v1`).
-- **Sincronización opcional** entre móvil y ordenador en Ajustes, con un Gist secreto cifrado (AES-256), como en Hábitos y Vacaciones. Vale el mismo token (permiso *Gists: Read and write*). Gana la copia más reciente; si los dos dispositivos cambiaron a la vez, la otra se puede recuperar en Ajustes.
-- **Copia de seguridad** en archivo, también en Ajustes.
+- Todo se guarda solo en el dispositivo (localStorage, clave `valley_v1`). La app no se conecta a ningún sitio.
+- **Copia de seguridad** en archivo, en Ajustes.
 
 ## Seguridad
-- **Nada de fuera se pinta como HTML.** Todo lo que entra (partida, copia, GitHub, almacenamiento, dirección) pasa por `limpia.js`, que solo deja campos conocidos y textos sin `< > " &`.
-- **Política de seguridad (CSP)** en `index.html`: solo se ejecutan scripts de la carpeta `/valley/` (ni siquiera los de tus otras apps del mismo dominio) y solo se conecta con `api.github.com` y `gist.githubusercontent.com`. Si algún día cambias la dirección de la app, cambia también esa línea.
-- **Almacenamiento:** solo usa claves que empiezan por `valley_` y la base de datos `valley_llave`. Para el botón «Usar ese token» mira el nombre de las claves de tus otras apps y, solo al pulsarlo, toma el token de GitHub de su configuración de sincronización. Nunca lee nada más de otras apps.
-- **Contraseña de sincronización:** no se guarda. Se convierte en una llave que el navegador usa pero no deja copiar.
+- **Nada de fuera se pinta como HTML.** Todo lo que entra (partida, copia, almacenamiento, dirección) pasa por `limpia.js`, que solo deja campos conocidos y textos sin `< > " &`.
+- **Política de seguridad (CSP)** en `index.html`: solo se ejecutan scripts de la carpeta `/valley/` (ni siquiera los de tus otras apps del mismo dominio) y no se permite ninguna conexión a internet. Si algún día cambias la dirección de la app, cambia también esa línea.
+- **Almacenamiento:** solo usa claves que empiezan por `valley_` y nunca lee las de otras apps. Al abrir borra los restos de la antigua sincronización (`valley_v1_sync`, `valley_v1_otra` y la base `valley_llave`).
 - **Huellas SHA-256:** cada script y la hoja de estilos llevan su huella (`integrity`). Después de cambiar cualquier `.js` o `estilos.css`, ejecuta `python3 pruebas/huellas.py` y sube el número de `CACHE` en `sw.js`; si no, el navegador no carga el archivo.
 - **Marcos:** `marco.js`, el primer script de la cabecera, oculta la app si otra web la mete dentro de un marco.
-- **Pruebas automáticas:** `python3 pruebas/seguridad.py` (ataques, con y sin CSP) y `python3 pruebas/uso.py` (uso diario, lotes y sincronización). Necesitan `pip install playwright` y `python -m playwright install chromium`. GitHub las pasa solas en cada cambio (pestaña *Actions*).
+- **Pruebas automáticas:** `python3 pruebas/seguridad.py` (ataques, con y sin CSP) y `python3 pruebas/uso.py` (uso diario, lotes y copias). Necesitan `pip install playwright` y `python -m playwright install chromium`. GitHub las pasa solas en cada cambio (pestaña *Actions*).
 
 ## Archivos
 - `index.html`, `estilos.css`: página y diseño (el diseño de móvil está al final de `estilos.css`).
-- `app.js`: estado, consejos, vistas y eventos. `inicio.js`: Ajustes, menú «Más», instalación y arranque. `sync.js`: sincronización.
+- `app.js`: estado, consejos, vistas y eventos. `inicio.js`: Ajustes, menú «Más», instalación y arranque.
 - `limpia.js`: limpieza de todo lo que llega de fuera.
 - `datos.js`: datos del juego. `guia.js`: textos de los consejos. `escena.js`: la granja pixelada de la cabecera (dibujo propio).
 - `ingles.js`: diccionario y función que añade el inglés a los textos. `donde.js`: sección «Dónde mirar».

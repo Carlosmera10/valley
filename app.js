@@ -13,8 +13,8 @@ const ROOM=['Sala de manualidades','Despensa','Pecera','Sala de calderas','TablÃ
 // ---------- estado
 const K='valley_v1',NUEVA=()=>({t:0,save:null,cal:{s:0,d:1,y:1,w:'s',m:''},money:500,ov:{},goals:[],done:{},ms:{},ui:{},man:{},gift:{}});let S=NUEVA();
 const graba=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch{aviso('No queda sitio en el navegador: no se ha podido guardar.')}};
-// toca=false: cambios que no son de la partida (filtros); no cuentan como novedad al sincronizar
-const keep=(toca=true)=>{if(toca)S.t=Date.now();graba();if(toca)programaSync()};
+// toca=false: cambios que no son de la partida (filtros)
+const keep=(toca=true)=>{if(toca)S.t=Date.now();graba()};
 const ui=(k,d)=>S.ui[k]??d;
 const MAN=()=>{const m=S.man??={};m.lv??=[0,0,0,0,0];m.mine??=0;m.tools??={Axe:0,Pickaxe:0,Hoe:0,WateringCan:0};m.bag??=12;m.house??=0;m.b??=[];m.inv??={};m.plant??=[];return m};
 const me=()=>{if(S.save)return S.save;const m=MAN();return{tools:m.tools,build:m.b,bag:m.bag,house:m.house,mine:m.mine,cave:0,fl:[],fish:[],fr:{}}};
