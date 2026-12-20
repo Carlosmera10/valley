@@ -71,7 +71,7 @@ def estatica():
     for f, s in js.items():
         malo = re.findall(r'\beval\(|new Function|document\.write|insertAdjacentHTML|outerHTML\s*=|set(?:Timeout|Interval)\(\s*[\'"`]|\.srcdoc|javascript:', s)
         ok(f'{f}: sin funciones que ejecutan texto', not malo, malo)
-        urls = set(re.findall(r'https?://[^\s\'"`)]+', s)) - {'http://www.w3.org/2000/svg'}
+        urls = set(re.findall(r'https?://[^\s\'"`)]+', s)) - {'http://www.w3.org/2000/svg', 'https://stardewvalleywiki.com/'}
         red = re.findall(r'\bfetch\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon', s)
         ok(f'{f}: no se conecta a ningún sitio', not red or f == 'sw.js', red)
         ok(f'{f}: sin direcciones de terceros', not urls, urls)
@@ -81,6 +81,11 @@ def estatica():
             valor = k.strip('\'"') if k[0] in '\'"' else next((m[1] for t in js.values() for m in [re.search(r'\b' + re.escape(k) + r"='([^']+)'", t)] if m), None)
             ok(f'{f}: clave {k} es de esta app', bool(valor) and valor.startswith('valley_') or k == 'k' and "['valley_v1_sync','valley_v1_otra']" in s, valor)
         ok(f'{f}: no recorre el almacenamiento', not re.search(r'localStorage\.key\(|localStorage\.length|Object\.(keys|entries)\(localStorage\)', s))
+        for m in re.finditer(r'href="([^"$]+)"|href="\$\{(\w+)\(', s):
+            u = m[1] or m[2]
+            ok(f'{f}: enlace permitido ({u})', u == '#' or u == 'wiki' and "'https://stardewvalleywiki.com/'+encodeURIComponent(" in s or re.match(r'(https?:|mailto:)', u) and 'noopener' in s)
+        for m in re.finditer(r'<a[^>]*target="_blank"[^>]*>', s):
+            ok(f'{f}: enlace externo con rel="noopener noreferrer"', 'rel="noopener noreferrer"' in m[0])
         if re.search(r'text/csv|\.csv\b|\.xlsx\b', s):
             ok(f'{f}: exporta CSV/Excel protegiendo = + - @', 'celdaSegura' in s)
     sw = js['sw.js']

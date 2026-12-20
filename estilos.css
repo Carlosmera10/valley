@@ -121,3 +121,5 @@ h2 .en,h3 .en,summary .en{font-size:17px}.ob h3 .en,.vc h3 .en{display:block}.kv
 @media (max-width:760px){.cuad label:first-child,.cuad label:last-child{grid-column:1/-1}}
 
 .ent{display:grid;gap:2px;margin:6px 0}.ent label{display:flex;gap:10px;align-items:center;min-height:44px}.ent small{display:block}
+
+.quien p{margin:6px 0}.wiki{display:inline-flex;align-items:center;min-height:44px;margin-top:6px;text-decoration:none}

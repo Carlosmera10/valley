@@ -9,7 +9,7 @@ Guía de juego en español para Stardew Valley (versión 1.6), pensada para tene
 ## Qué hace
 - **Hoy:** tareas del día según fecha, tiempo, dinero y lo que has apuntado. **Dormir ▶** pasa al día siguiente (con opción de deshacer).
 - **Objetos:** busca cualquier cosa y mira si conviene guardarla, venderla, transformarla, regalarla o donarla.
-- **Vecinos:** con quién compensa hacerse amigo, qué dan, qué les gusta y cuándo cumplen años. Lleva la cuenta de corazones y regalos.
+- **Vecinos:** quién es cada uno (trabajo, dónde vive, familia y qué le interesa), con quién compensa hacerse amigo, qué dan, qué les gusta y cuándo cumplen años. Cada ficha enlaza con su página de la wiki oficial, donde está su retrato. Lleva la cuenta de corazones y regalos.
 - **Guía:** consejos del momento, ruta de la partida, en qué gastar, máquinas, animales, profesiones y errores.
 - **Cultivos, Pesca, Lotes y Mi granja** (en «Más»): beneficio por día, avisos de cosecha, peces que salen hoy, centro cívico, metas y lista de la compra.
 - **Dónde mirar** (en «Más» y en los enlaces «¿Dónde lo veo?»): en qué menú del juego está cada dato que se apunta.
@@ -34,6 +34,7 @@ Guía de juego en español para Stardew Valley (versión 1.6), pensada para tene
 - `app.js`: estado, consejos, vistas y eventos. `inicio.js`: Ajustes, menú «Más», instalación y arranque.
 - `limpia.js`: limpieza de todo lo que llega de fuera.
 - `datos.js`: datos del juego. `guia.js`: textos de los consejos. `escena.js`: la granja pixelada de la cabecera (dibujo propio).
+- `vecinos.js`: descripción de cada vecino y enlace a la wiki.
 - `ingles.js`: diccionario y función que añade el inglés a los textos. `donde.js`: sección «Dónde mirar».
 - `sw.js`: funcionamiento sin conexión. Si cambias archivos, sube el número de `CACHE`.
 - `fuentes/`: Jersey 15 y Nunito Sans (licencia SIL OFL, en `LICENCIAS.txt`).

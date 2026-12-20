@@ -48,6 +48,14 @@ def main():
         ok('Abre en Hoy', g.evaluate('tab') == 'hoy' and g.locator('.task').count() > 0)
         for t in ('gu', 'ob', 've', 'cu', 'pe', 'cc', 'mi', 'do', 'aj'):
             g.evaluate(f"go('{t}')")
+        for t in ('hoy', 'gu', 'ob', 've', 'cu', 'pe', 'cc', 'mi', 'do', 'aj'):
+            g.evaluate(f"go('{t}')")
+            for k in 'admnpeirtc' if t == 'gu' else ' ':
+                if k.strip():
+                    g.evaluate(f"S.ui.gt='{k}';draw()")
+                g.wait_for_timeout(50)
+        g.evaluate("pila=[['vn','Sebastian']];ficha();$('#sh').showModal()"); g.wait_for_timeout(200); g.evaluate("$('#sh').close()")
+        ok('Nada ensancha la pantalla del móvil', g.evaluate('innerWidth') == 390, g.evaluate('innerWidth'))
         ok('Todas las secciones se abren', not er, er)
 
         # Lotes: lo marcado sigue al dormir y al volver a abrir
